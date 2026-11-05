@@ -7,43 +7,44 @@ WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
 
 def send_discord_alert(message):
   if WEBHOOK_URL:
-    payload = {"content": f"🚨 **VW VIRTUS FACELIFT VARIANTS DROPPED!** 🚨\n{message}"}
+    payload = {"content": f"🚨 **VW CONFIGURATOR (MOFA) UPDATED!** 🚨\n{message}"}
     requests.post(WEBHOOK_URL, json=payload)
 
 
-def check_volkswagen():
-  url = "https://www.volkswagenlabs.co.in/onlinebookingpublish/api/getmodeldata/30"
+def check_mofa_cardata():
+  # Target the master configurator feed instead of the booking api
+  url = "https://www.volkswagen.co.in/en/tools/model-structure.mofa-cardata.json"
   try:
-    response = requests.get(url, timeout=10)
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    response = requests.get(url, headers=headers, timeout=10)
     data = response.json()
-    variants = data.get("modelData", {}).get("Variants", [])
 
-    # Extract variant names for tracking
-    variant_names = [v.get("VariantName", "Unknown") for v in variants]
+    # Look specifically at the /new-virtus node in the catalog
+    new_virtus_node = data.get("data", {}).get("/new-virtus", {})
+    coming_soon = new_virtus_node.get("comingSoon", True)
+    highlight_features = new_virtus_node.get("highlightFeatures", [])
 
-    # Condition: Triggers if there are multiple variants OR if it's no longer just the old single GT Plus Sport
-    is_updated = len(variants) > 1 or any(
-        "8" in str(v.get("TransmissionType", "")) for v in variants
-    )
+    # Condition: Triggers if comingSoon turns False OR if feature arrays start populating
+    is_updated = (not coming_soon) or (len(highlight_features) > 0)
 
     if is_updated:
-      formatted_variants = "\n".join([f"• {name}" for name in variant_names])
       alert_message = (
-          f"Model 30 has been updated with new variants!\n**Found {len(variants)}"
-          f" variants:**\n{formatted_variants}\n\nCheck the portal"
+          "The `/new-virtus` node in `mofa-cardata.json` has changed!\n- Coming"
+          f" Soon flag: `{comingSoon}`\n- Features loaded:"
+          f" `{len(highlight_features)}`\n\nCheck the configuration feed"
           " immediately!"
       )
       send_discord_alert(alert_message)
-      print("Facelift variant matrix detected and alert sent!")
+      print("MOFA catalog updated and alert sent!")
     else:
       print(
-          f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Still legacy data. Current"
-          f" variants: {variant_names}"
+          f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] `/new-virtus` node is still"
+          " a placeholder (comingSoon: True, features: 0)."
       )
 
   except Exception as e:
-    print(f"Error checking API: {e}")
+    print(f"Error checking MOFA feed: {e}")
 
 
 if __name__ == "__main__":
-  check_volkswagen()
+  check_mofa_cardata()
