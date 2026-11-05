@@ -19,11 +19,6 @@ def check_volkswagen():
     data = response.json()
     variants = data.get("modelData", {}).get("Variants", [])
 
-    # TEST LINE: sends a ping on every check so you can verify Discord works right now
-    send_discord_alert(
-        f"Tracker check ran successfully. Current variants count: {len(variants)}"
-    )
-
     # Checks if multiple variants or new transmission types are populated
     is_facelift = len(variants) > 1 or any(
         "8" in str(v.get("TransmissionType", "")) for v in variants
